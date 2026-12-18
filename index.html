@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Asteria</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="game" width="960" height="540"></canvas>
+    <div id="ui">
+      <div class="overlay" id="startScreen">
+        <h1>ASTERIA</h1>
+        <p>Тёмное царство поглотило земли Астерии. Ты — последний маг-страж.
+          Пройди все уровни, уничтожая врагов стихиями и клинком.</p>
+        <div class="keys">
+          <b>A / D</b> — идти &nbsp;·&nbsp; <b>S</b> — присесть &nbsp;·&nbsp; <b>SPACE</b> — прыжок<br>
+          <b>K</b> — удар мечом &nbsp;·&nbsp; <b>L</b> — магия (переключение <b>1–4</b>)<br>
+          <b>Огонь</b> — поджигает · <b>Молния</b> — цепная · <b>Лёд</b> — замораживает · <b>Земля</b> — отбрасывает
+        </div>
+        <button onclick="startGame()">НАЧАТЬ ИГРУ</button>
+      </div>
+      <div class="overlay hidden" id="pauseScreen">
+        <h2>ПАУЗА</h2>
+        <p>Нажмите ESC, чтобы продолжить</p>
+        <button onclick="togglePause()">ПРОДОЛЖИТЬ</button>
+        <button onclick="startGame()" style="background:linear-gradient(#a03a5a,#7a1f3a);margin-left:10px;">ЗАНОВО</button>
+      </div>
+      <div class="overlay hidden" id="winScreen">
+        <h2>ПОБЕДА!</h2>
+        <p id="winText">Ты очистил Астерию от тьмы.</p>
+        <button onclick="startGame()">ИГРАТЬ СНОВА</button>
+      </div>
+      <div class="overlay hidden" id="loseScreen">
+        <h2 style="color:#ff5a5a;text-shadow:0 0 16px #ff0000;">ТЫ ПАЛ...</h2>
+        <p id="loseText">Жизни закончились.</p>
+        <button onclick="startGame()">ПОПРОБОВАТЬ СНОВА</button>
+      </div>
+            <!-- МАГАЗИН -->
+      <div class="overlay hidden" id="shopScreen">
+        <h2>ЛАВКА</h2>
+        <p>Потрать монеты на улучшения перед следующим уровнем.</p>
+        <p id="shopCoins" style="color:#ffd88f;font-weight:bold;">Монеты: 0</p>
+        <div id="shopItems" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:760px;margin-top:12px;"></div>
+        <button onclick="leaveShop()" style="margin-top:18px;">ДАЛЬШЕ →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/assets.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/enemy.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/update.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

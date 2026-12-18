@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Asteria — генератор спрайтов и фонов</title>
+<style>
+  body{background:#0b0a1a;color:#e8e6ff;font-family:'Segoe UI',Arial,sans-serif;
+       padding:20px;display:flex;flex-direction:column;align-items:center;gap:12px;}
+  h1{margin:0;font-size:22px;color:#ffb84d;}
+  h2{margin:18px 0 4px;font-size:18px;color:#8fd4ff;}
+  #grid{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;max-width:1200px;}
+  .card{background:#1a1630;border:1px solid #3a2f7a;border-radius:8px;padding:10px;
+        display:flex;flex-direction:column;align-items:center;gap:8px;}
+  .card canvas{background:repeating-conic-gradient(#2a2350 0% 25%, #1e1a3a 0% 50%) 50%/12px 12px;
+               border:1px solid #4a3f8f;image-rendering:pixelated;}
+  .card span{font-size:12px;color:#c8c4ee;}
+  button{padding:8px 16px;background:linear-gradient(#7a4dff,#4a2fd0);color:#fff;
+         border:none;border-radius:6px;cursor:pointer;font-size:14px;}
+  button:hover{transform:scale(1.05);}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+</style>
+</head>
+<body>
+<h1>Генератор спрайтов и фонов Asteria</h1>
+<p style="max-width:760px;text-align:center;font-size:14px;color:#c8c4ee;">
+  Скачайте PNG в <code>assets/</code> и раскомментируйте строки <code>loadSprite(...)</code> в <code>js/assets.js</code>.
+  Персонажи и враги — в 2× (игра сама подгонит под хитбокс). Фоны — 960×540.
+</p>
+<div class="row">
+  <button onclick="downloadAll()">Скачать все PNG</button>
+</div>
+
+<h2>Персонаж и враги (2×)</h2>
+<div id="gridChars" class="grid"></div>
+
+<h2>Фоны локаций</h2>
+<div id="gridBg" class="grid"></div>
+
+<script>
+/* ---------- ВСПОМОГАТЕЛЬНОЕ ---------- */
+function makeCanvas(w, h, showW){
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  if(showW){ c.style.width = showW + 'px'; c.style.height = Math.round(showW * h / w) + 'px'; }
+  return c;
+}
+function rect(ctx, x, y, w, h, color){
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+function px(ctx, x, y, color){
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, 1, 1);
+}
+
+/* ============================================================
+   ПЕРСОНАЖ — маг (30×46 → 2× = 60×92)
+   ============================================================ */
+const P = {
+  robe:     '#3a2d7a',
+  robeDark: '#2a205a',
+  hood:     '#5a3fa8',
+  skin:     '#e8c9a0',
+  belt:     '#c9a05a',
+  boot:     '#221a4a',
+  eye:      '#8fd4ff',
+  staff:    '#8a6a3a',
+  staffTip: '#ffd24a'
+};
+
+function drawPlayer(ctx, pose){
+  const W = 120, H = 184;
+  ctx.clearRect(0,0,W,H);
+  const crouch = pose === 'crouch';
+  const jump   = pose === 'jump';
+  const run    = pose === 'run1' || pose === 'run2';
+  const bob    = pose === 'run1' ? 4 : (pose === 'run2' ? -4 : 0);
+  const footY = H - 1;
+
+  if(crouch){
+    rect(ctx, 32, footY - 32, 20, 32, P.boot);
+    rect(ctx, 68, footY - 32, 20, 32, P.boot);
+  } else if(jump){
+    rect(ctx, 32, footY - 44, 20, 36, P.boot);
+    rect(ctx, 68, footY - 52, 20, 44, P.boot);
+  } else if(run){
+    const o = pose === 'run1' ? 8 : -8;
+    rect(ctx, 32, footY - 40, 20, 40 - o, P.boot);
+    rect(ctx, 68, footY - 40, 20, 40 + o, P.boot);
+  } else {
+    rect(ctx, 32, footY - 40, 20, 40, P.boot);
+    rect(ctx, 68, footY - 40, 20, 40, P.boot);
+  }
+
+  const bodyTop = (crouch ? 88 : 72) + bob;
+  const bodyH   = crouch ? 64 : 80;
+  rect(ctx, 24, bodyTop, 72, bodyH, P.robe);
+  rect(ctx, 24, bodyTop, 8, bodyH, P.robeDark);
+  rect(ctx, 88, bodyTop, 8, bodyH, P.robeDark);
+  rect(ctx, 24, bodyTop + bodyH - 24, 72, 8, P.belt);
+
+  const headY = (crouch ? 64 : 40) + bob;
+  rect(ctx, 44, headY, 32, 28, P.skin);
+  rect(ctx, 36, headY - 12, 48, 16, P.hood);
+  rect(ctx, 36, headY, 8, 24, P.hood);
+  rect(ctx, 76, headY, 8, 24, P.hood);
+  rect(ctx, 60, headY + 8, 8, 8, P.eye);
+
+  const staffX = 96;
+  rect(ctx, staffX, 56 + bob, 8, 112, P.staff);
+  rect(ctx, staffX - 4, 48 + bob, 16, 12, P.staffTip);
+}
+
+/* ============================================================
+   СТРАЖНИК (34×36 → 2× = 68×72)
+   ============================================================ */
+const G = {
+  armor:   '#68738f',
+  armorLt: '#8a94b4',
+  helm:    '#98a2c2',
+  helmLt:  '#c2cbe6',
+  plume:   '#c03a4a',
+  visor:   '#141422',
+  belt:    '#3a2a20',
+  boot:    '#39405e',
+  shield:  '#5a6484',
+  shieldR: '#c03a4a',
+  sword:   '#d8dce8',
+  hilt:    '#c9a05a'
+};
+
+function drawGuard(ctx){
+  const W = 136, H = 144;
+  ctx.clearRect(0,0,W,H);
+  // Ноги
+  rect(ctx, 32, 104, 24, 40, G.boot);
+  rect(ctx, 80, 104, 24, 40, G.boot);
+  //Броня
+  rect(ctx, 24, 48, 88, 64, G.armor);
+  rect(ctx, 16, 48, 20, 20, G.armorLt);
+  rect(ctx, 100, 48, 20, 20, G.armorLt);
+  // Пояс
+  rect(ctx, 24, 104, 88, 8, G.belt);
+  // Шлем
+  rect(ctx, 40, 8, 56, 44, G.helm);
+  rect(ctx, 48, 4, 40, 8, G.helmLt);
+  rect(ctx, 48, 28, 40, 8, G.visor);
+  rect(ctx, 56, 0, 24, 8, G.plume);
+  // Щит
+  rect(ctx, 104, 56, 24, 56, G.shield);
+  rect(ctx, 112, 72, 8, 24, G.shieldR);
+  // Меч
+  rect(ctx, 120, 16, 8, 88, G.sword);
+  rect(ctx, 112, 96, 24, 8, G.hilt);
+}
+
+/* ============================================================
+   ЛУЧНИК (32×36 → 2× = 64×72)
+   ============================================================ */
+const A = {
+  tunic:   '#6a5a3a',
+  tunicD:  '#4a3a20',
+  belt:    '#3a2a20',
+  boot:    '#4a3a2a',
+  skin:    '#e0b890',
+  hair:    '#4a3020',
+  bow:     '#8a6a3a',
+  string:  '#e8e4d8',
+  arrow:   '#c9a05a',
+  tip:     '#e8ecf4'
+};
+
+function drawArcher(ctx){
+  const W = 128, H = 144;
+  ctx.clearRect(0,0,W,H);
+  rect(ctx, 32, 104, 20, 40, A.boot);
+  rect(ctx, 76, 104, 20, 40, A.boot);
+  rect(ctx, 24, 48, 80, 64, A.tunic);
+  rect(ctx, 24, 48, 8, 64, A.tunicD);
+  for(let i = 0; i < 56; i++){
+    px(ctx, 28 + Math.floor(i*1.1), 52 + i, A.belt);
+    px(ctx, 29 + Math.floor(i*1.1), 52 + i, A.belt);
+    px(ctx, 30 + Math.floor(i*1.1), 52 + i, A.belt);
+  }
+  rect(ctx, 44, 12, 40, 36, A.skin);
+  rect(ctx, 40, 4, 48, 12, A.hair);
+  rect(ctx, 40, 4, 8, 24, A.hair);
+  rect(ctx, 64, 24, 8, 8, '#141422');
+  for(let i = 0; i < 56; i++){
+    const t = i / 55;
+    const x = 104 + Math.round(Math.sin(t*Math.PI)*12);
+    const y = 40 + i;
+    px(ctx, x, y, A.bow);
+    px(ctx, x+1, y, A.bow);
+    px(ctx, x+2, y, A.bow);
+  }
+  for(let i = 0; i < 52; i++) px(ctx, 104, 44 + i, A.string);
+  rect(ctx, 80, 64, 48, 4, A.arrow);
+  rect(ctx, 124, 60, 8, 12, A.tip);
+}
+
+/* ============================================================
+   БОСС — мечник (60×70 → 2× = 120×140)
+   ============================================================ */
+const B = {
+  cloak:    '#5a1a2a',
+  cloakD:   '#3a101a',
+  armor:    '#4a3a5a',
+  armorLt:  '#6a5a7a',
+  skin:     '#e0b890',
+  hair:     '#3a2a20',
+  eye:      '#141422',
+  blade:    '#c8d0e4',
+  bladeLt:  '#ffffff',
+  hilt:     '#c9a05a',
+  boot:     '#2e2638'
+};
+
+function drawSwordsman(ctx){
+  const W = 240, H = 280;
+  ctx.clearRect(0,0,W,H);
+  rect(ctx, 56, 200, 44, 80, B.boot);
+  rect(ctx, 140, 200, 44, 80, B.boot);
+
+  ctx.fillStyle = B.cloak;
+  ctx.beginPath();
+  ctx.moveTo(40, 88);
+  ctx.lineTo(0, 256);
+  ctx.lineTo(96, 248);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = B.cloakD;
+  ctx.beginPath();
+  ctx.moveTo(56, 88);
+  ctx.lineTo(24, 248);
+  ctx.lineTo(72, 248);
+  ctx.closePath();
+  ctx.fill();
+
+  rect(ctx, 56, 88, 128, 112, B.armor);
+  rect(ctx, 32, 88, 40, 40, B.armorLt);
+  rect(ctx, 168, 88, 40, 40, B.armorLt);
+  rect(ctx, 56, 184, 128, 16, B.hilt);
+
+  rect(ctx, 88, 24, 64, 56, B.skin);
+  rect(ctx, 80, 12, 80, 20, B.hair);
+  rect(ctx, 80, 12, 16, 40, B.hair);
+  rect(ctx, 144, 12, 16, 40, B.hair);
+  rect(ctx, 96, 72, 48, 24, B.hair);
+  rect(ctx, 104, 88, 32, 16, B.hair);
+  rect(ctx, 104, 48, 12, 8, B.eye);
+  rect(ctx, 124, 48, 12, 8, B.eye);
+
+  ctx.save();
+  ctx.translate(176, 176);
+  ctx.rotate(-0.55);
+  rect(ctx, -12, -16, 24, 40, B.hilt);
+  rect(ctx, -32, -24, 64, 16, B.hilt);
+  rect(ctx, -20, -240, 40, 216, B.blade);
+  rect(ctx, -8, -232, 12, 192, B.bladeLt);
+  rect(ctx, -4, -272, 8, 32, B.blade);
+  ctx.restore();
+}
+
+/* ============================================================
+   ФОНЫ (960×540)
+   ============================================================ */
+
+/* ---------- Локация 1: ВНУТРИ замка-академии ---------- */
+function drawCastleSky(ctx){
+  const W = 960, H = 540;
+
+  // Тёплый закат, видимый сквозь окна/арки
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#1a0f2e');
+  g.addColorStop(0.45, '#5a2848');
+  g.addColorStop(0.75, '#c0684a');
+  g.addColorStop(1, '#f0a05a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // солнце за стенами (видно сквозь окна)
+  const sx = W * 0.62, sy = 300;
+  const sg = ctx.createRadialGradient(sx, sy, 10, sx, sy, 260);
+  sg.addColorStop(0, 'rgba(255,240,190,0.95)');
+  sg.addColorStop(0.3, 'rgba(255,180,100,0.7)');
+  sg.addColorStop(0.7, 'rgba(255,110,60,0.25)');
+  sg.addColorStop(1, 'rgba(255,80,40,0)');
+  ctx.fillStyle = sg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff0c0';
+  ctx.beginPath(); ctx.arc(sx, sy, 36, 0, Math.PI * 2); ctx.fill();
+
+  // дальние силуэты (горы/шпили за окном)
+  ctx.fillStyle = 'rgba(40,20,50,0.7)';
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  for (let x = 0; x <= W; x += 20) {
+    const y = 360
+      - Math.sin(x * 0.006) * 40
+      - Math.sin(x * 0.013 + 1) * 18
+      - (x % 160 < 40 ? 30 : 0); // шпили
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fill();
+
+  // лёгкие облака
+  ctx.fillStyle = 'rgba(255,170,120,0.18)';
+  for (let i = 0; i < 5; i++) {
+    const cx = 120 + i * 180, cy = 140 + (i % 3) * 30;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 80, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 40, cy - 8, 50, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawCastleWall(ctx){
+  const W = 960, H = 540;
+  ctx.clearRect(0, 0, W, H);
+
+  // ——— задняя стена зала ———
+  const wallG = ctx.createLinearGradient(0, 120, 0, H);
+  wallG.addColorStop(0, 'rgba(58,38,78,0.96)');
+  wallG.addColorStop(1, 'rgba(30,18,48,0.96)');
+  ctx.fillStyle = wallG;
+  ctx.fillRect(0, 120, W, H - 120);
+
+  // кладка
+  ctx.strokeStyle = 'rgba(20,10,30,0.55)';
+  ctx.lineWidth = 2;
+  for (let y = 140; y < H; y += 34) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  for (let row = 0, y = 140; y < H; y += 34, row++) {
+    const off = (row % 2) * 40;
+    for (let x = -off; x < W; x += 80) {
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 34); ctx.stroke();
+    }
+  }
+
+  // ——— колонны ———
+  const colXs = [70, 250, 430, 610, 790, 900];
+  for (const cx of colXs) {
+    ctx.fillStyle = 'rgba(10,5,20,0.35)';
+    ctx.fillRect(cx - 26, 140, 52, H - 140);
+
+    const cg = ctx.createLinearGradient(cx - 22, 0, cx + 22, 0);
+    cg.addColorStop(0, '#3a2a5a');
+    cg.addColorStop(0.5, '#5a447e');
+    cg.addColorStop(1, '#2e2048');
+    ctx.fillStyle = cg;
+    ctx.fillRect(cx - 20, 150, 40, H - 150);
+
+    ctx.fillStyle = '#4a3468';
+    ctx.fillRect(cx - 28, 130, 56, 22);
+    ctx.fillStyle = '#6a5090';
+    ctx.fillRect(cx - 24, 130, 48, 6);
+
+    ctx.fillStyle = '#3a2a5a';
+    ctx.fillRect(cx - 26, H - 26, 52, 26);
+
+    ctx.strokeStyle = 'rgba(20,10,30,0.4)';
+    ctx.lineWidth = 1;
+    for (let dx = -12; dx <= 12; dx += 8) {
+      ctx.beginPath();
+      ctx.moveTo(cx + dx, 160);
+      ctx.lineTo(cx + dx, H - 30);
+      ctx.stroke();
+    }
+  }
+
+  // ——— ОКНА между колоннами (свет заката) ———
+    // ——— ОКНА между колоннами (прозрачные, виден castle_sky) ———
+  for (let i = 0; i < colXs.length - 1; i++) {
+    const x1 = colXs[i] + 22;
+    const x2 = colXs[i + 1] - 22;
+    const w = x2 - x1;
+    if (w < 80) continue;
+    const cxWin = (x1 + x2) / 2;
+    const topY = 200;
+    const botY = H - 30;
+    const winW = Math.min(w - 30, 96);
+    const wx = cxWin - winW / 2;
+    const archR = winW / 2;
+    const archY = topY + archR;
+
+    // 1) ВЫРЕЗАЕМ проём (делаем прозрачным), чтобы был виден задний план
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.moveTo(wx, botY);
+    ctx.lineTo(wx, archY);
+    ctx.arc(cxWin, archY, archR, Math.PI, 0);
+    ctx.lineTo(wx + winW, botY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2) Рама
+    ctx.strokeStyle = '#1c1024';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(wx, botY);
+    ctx.lineTo(wx, archY);
+    ctx.arc(cxWin, archY, archR, Math.PI, 0);
+    ctx.lineTo(wx + winW, botY);
+    ctx.stroke();
+
+    // 3) Переплёт
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cxWin, topY + 2);
+    ctx.lineTo(cxWin, botY);
+    ctx.moveTo(wx, archY + (botY - archY) * 0.33);
+    ctx.lineTo(wx + winW, archY + (botY - archY) * 0.33);
+    ctx.moveTo(wx, archY + (botY - archY) * 0.66);
+    ctx.lineTo(wx + winW, archY + (botY - archY) * 0.66);
+    ctx.stroke();
+
+    // 4) Подоконник
+    ctx.fillStyle = '#2a1a3a';
+    ctx.fillRect(wx - 8, botY - 4, winW + 16, 8);
+
+    // 5) Лёгкий блик по внутреннему краю (необязательно, чтобы окно «читалось»)
+    ctx.strokeStyle = 'rgba(255,190,120,0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(wx + 2, botY - 6);
+    ctx.lineTo(wx + 2, archY);
+    ctx.arc(cxWin, archY, archR - 2, Math.PI, 0);
+    ctx.lineTo(wx + winW - 2, botY - 6);
+    ctx.stroke();
+  }
+
+  // ——— факелы на колоннах ———
+  for (let i = 0; i < colXs.length; i += 2) {
+    const fx = colXs[i], fy = 250;
+    ctx.fillStyle = '#2a1a10';
+    ctx.fillRect(fx - 4, fy, 8, 14);
+    const fg = ctx.createRadialGradient(fx, fy - 6, 2, fx, fy - 6, 26);
+    fg.addColorStop(0, 'rgba(255,240,180,0.95)');
+    fg.addColorStop(0.4, 'rgba(255,160,60,0.8)');
+    fg.addColorStop(1, 'rgba(255,80,20,0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.arc(fx, fy - 6, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffe28a';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy - 8, 4, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // верхняя балка / свод
+  ctx.fillStyle = '#241436';
+  ctx.fillRect(0, 100, W, 22);
+  ctx.fillStyle = '#3a2558';
+  ctx.fillRect(0, 100, W, 6);
+}
+
+function drawCastleFloor(ctx){
+  const W = 960, H = 540;
+  ctx.clearRect(0, 0, W, H);
+
+  // Пол зала — с лёгкой перспективой (плиты сужаются кверху)
+  const floorTop = 400;
+  const fg = ctx.createLinearGradient(0, floorTop, 0, H);
+  fg.addColorStop(0, 'rgba(38,26,62,0.9)');
+  fg.addColorStop(1, 'rgba(20,12,36,1)');
+  ctx.fillStyle = fg;
+  ctx.fillRect(0, floorTop, W, H - floorTop);
+
+  // плиты: горизонтальные линии
+  ctx.strokeStyle = 'rgba(120,100,200,0.22)';
+  ctx.lineWidth = 2;
+  const rows = [400, 422, 450, 486, 540];
+  for (let i = 0; i < rows.length - 1; i++) {
+    const y1 = rows[i], y2 = rows[i + 1];
+    ctx.beginPath(); ctx.moveTo(0, y1); ctx.lineTo(W, y1); ctx.stroke();
+    // вертикальные швы (сходятся к центру)
+    const cols = 10 + i * 2;
+    for (let c = 0; c <= cols; c++) {
+      const t = c / cols;
+      const xTop = t * W;
+      const xBot = W / 2 + (t - 0.5) * W * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(xTop, y1);
+      ctx.lineTo(xBot, y2);
+      ctx.stroke();
+    }
+  }
+
+  // блик от окон/факелов
+  ctx.fillStyle = 'rgba(255,160,90,0.10)';
+  ctx.fillRect(0, floorTop, W, 4);
+  // тёмная кромка пола у стены
+  ctx.fillStyle = 'rgba(10,5,20,0.5)';
+  ctx.fillRect(0, floorTop - 2, W, 3);
+}
+
+/* ---------- Локация 2: Город ---------- */
+function drawTownSky(ctx){
+  const W = 960, H = 540;
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, '#1a1124');
+  g.addColorStop(0.5, '#6a2f42');
+  g.addColorStop(1, '#f09a5e');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  const sx = W*0.32, sy = 300;
+  const sg = ctx.createRadialGradient(sx, sy, 20, sx, sy, 340);
+  sg.addColorStop(0, 'rgba(255,230,175,0.95)');
+  sg.addColorStop(0.22, 'rgba(255,160,90,0.7)');
+  sg.addColorStop(0.6, 'rgba(255,100,60,0.25)');
+  sg.addColorStop(1, 'rgba(255,80,40,0)');
+  ctx.fillStyle = sg; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = '#ffe6ac';
+  ctx.beginPath(); ctx.arc(sx, sy, 42, 0, Math.PI*2); ctx.fill();
+
+  // дальние холмы
+  ctx.fillStyle = '#3c2340';
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for(let x = 0; x <= W; x += 24){
+    ctx.lineTo(x, 400 - Math.sin(x*0.007)*26 - Math.sin(x*0.018 + 1)*12);
+  }
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+}
+
+function drawTownRoad(ctx){
+  const W = 960, H = 540;
+  ctx.clearRect(0, 0, W, H);
+
+  const top = 400;
+
+  // основа — тёмно-серый камень
+  const g = ctx.createLinearGradient(0, top, 0, H);
+  g.addColorStop(0, 'rgba(72,72,80,0.96)');
+  g.addColorStop(1, 'rgba(34,34,42,1)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, top, W, H - top);
+
+  // булыжники: неровная сетка
+  const rnd = (n) => {
+    const v = Math.sin(n * 127.1 + 31.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+
+  // ряды камней (сверху — мельче, снизу — крупнее)
+  const rowHeights = [26, 34, 44, 56, 70];
+  let y = top;
+  for (let r = 0; r < rowHeights.length; r++) {
+    const rh = rowHeights[r];
+    let x = -((r * 53) % 80);
+
+    while (x < W) {
+      const cw = 42 + rnd(r * 31 + x) * 38;
+      const h = rh * (0.85 + rnd(r * 7 + x) * 0.25);
+
+      // форма камня — скруглённый прямоугольник
+      const px0 = x + 2, py0 = y + 2;
+      const pw = cw - 4, ph = h - 4;
+
+      // тень-шов
+      ctx.fillStyle = 'rgba(18,18,24,0.95)';
+      ctx.fillRect(px0 - 2, py0 - 2, pw + 4, ph + 4);
+
+      // сам камень (цвет варьируется)
+      const shade = 70 + Math.floor(rnd(r * 13 + x * 1.7) * 34);
+      const col = `rgb(${shade},${shade},${shade + 6})`;
+      ctx.fillStyle = col;
+
+      const rad = 6;
+      ctx.beginPath();
+      ctx.moveTo(px0 + rad, py0);
+      ctx.lineTo(px0 + pw - rad, py0);
+      ctx.quadraticCurveTo(px0 + pw, py0, px0 + pw, py0 + rad);
+      ctx.lineTo(px0 + pw, py0 + ph - rad);
+      ctx.quadraticCurveTo(px0 + pw, py0 + ph, px0 + pw - rad, py0 + ph);
+      ctx.lineTo(px0 + rad, py0 + ph);
+      ctx.quadraticCurveTo(px0, py0 + ph, px0, py0 + ph - rad);
+      ctx.lineTo(px0, py0 + rad);
+      ctx.quadraticCurveTo(px0, py0, px0 + rad, py0);
+      ctx.closePath();
+      ctx.fill();
+
+      // верхний блик
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.fillRect(px0 + 3, py0 + 2, pw - 6, 2);
+
+      // нижняя тень
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(px0 + 3, py0 + ph - 4, pw - 6, 3);
+
+      x += cw;
+    }
+    y += rh;
+  }
+
+  // лёгкий тёплый отсвет заката по верхней кромке дороги
+  const warm = ctx.createLinearGradient(0, top, 0, top + 30);
+  warm.addColorStop(0, 'rgba(255,150,80,0.14)');
+  warm.addColorStop(1, 'rgba(255,150,80,0)');
+  ctx.fillStyle = warm;
+  ctx.fillRect(0, top, W, 30);
+
+  // тёмная кромка на границе с фоном
+  ctx.fillStyle = 'rgba(12,12,18,0.7)';
+  ctx.fillRect(0, top - 2, W, 3);
+}
+
+function drawTownHouses(ctx){
+  const W = 960, H = 540;
+  ctx.clearRect(0, 0, W, H);
+  const baseY = 430;
+
+  const rnd = (n) => {
+    const v = Math.sin(n * 127.1 + 31.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+
+  for (let i = 0; i < 4; i++) {
+    const id = i + 1;
+    const r1 = rnd(id + 1), r2 = rnd(id * 7.3 + 2), r3 = rnd(id * 3.1 + 5);
+    const houseW = 160 + r1 * 40;
+    const houseH = 110 + r2 * 60;
+    const hx = 30 + i * 235;
+    const hy = baseY - houseH;
+
+    // ——— стены: тёмное дерево ———
+    const wallCols = ['#4a3020', '#5a3a26', '#3e2818', '#523622'];
+    ctx.fillStyle = wallCols[Math.floor(r3 * 4) % 4];
+    ctx.fillRect(hx, hy, houseW, houseH);
+
+    // вертикальные балки
+    ctx.fillStyle = 'rgba(24,14,8,0.7)';
+    ctx.fillRect(hx, hy, 6, houseH);
+    ctx.fillRect(hx + houseW - 6, hy, 6, houseH);
+    ctx.fillRect(hx + houseW * 0.33, hy, 5, houseH);
+    ctx.fillRect(hx + houseW * 0.66, hy, 5, houseH);
+
+    // горизонтальная балка посередине
+    ctx.fillRect(hx, hy + houseH * 0.5, houseW, 5);
+
+    // ——— решётчатые окна (сёдзи) ———
+    for (let w = 0; w < 2; w++) {
+      const wx = hx + 22 + w * (houseW * 0.5);
+      const wy = hy + 22;
+      const ww = 34, wh = 40;
+      // тёплый свет
+      ctx.save();
+      ctx.shadowColor = '#ffb050'; ctx.shadowBlur = 14;
+      ctx.fillStyle = 'rgba(255,200,120,0.95)';
+      ctx.fillRect(wx, wy, ww, wh);
+      ctx.restore();
+      // решётка
+      ctx.strokeStyle = 'rgba(40,22,12,0.9)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wx, wy, ww, wh);
+      for (let gx = 1; gx < 4; gx++) {
+        ctx.beginPath();
+        ctx.moveTo(wx + gx * ww / 4, wy);
+        ctx.lineTo(wx + gx * ww / 4, wy + wh);
+        ctx.stroke();
+      }
+      for (let gy = 1; gy < 3; gy++) {
+        ctx.beginPath();
+        ctx.moveTo(wx, wy + gy * wh / 3);
+        ctx.lineTo(wx + ww, wy + gy * wh / 3);
+        ctx.stroke();
+      }
+    }
+
+    // ——— вход: арочная дверь с занавесью (норэн) ———
+    const dx = hx + houseW * 0.5 - 20;
+    ctx.fillStyle = '#1e120a';
+    ctx.fillRect(dx, baseY - 58, 40, 58);
+    // занавесь
+    ctx.fillStyle = '#7a1a1a';
+    ctx.fillRect(dx, baseY - 58, 40, 14);
+    ctx.fillStyle = '#c03a3a';
+    ctx.fillRect(dx + 4, baseY - 56, 14, 10);
+    ctx.fillRect(dx + 22, baseY - 56, 14, 10);
+
+    // ——— крыша: загнутая вверх (восточный стиль) ———
+    // основная тёмная черепица
+    ctx.fillStyle = '#2a2028';
+    ctx.beginPath();
+    ctx.moveTo(hx - 26, hy + 6);
+    ctx.quadraticCurveTo(hx + houseW * 0.15, hy - 14, hx + houseW * 0.5, hy - 48);
+    ctx.quadraticCurveTo(hx + houseW * 0.85, hy - 14, hx + houseW + 26, hy + 6);
+    ctx.lineTo(hx + houseW + 10, hy + 16);
+    ctx.quadraticCurveTo(hx + houseW * 0.5, hy - 20, hx - 10, hy + 16);
+    ctx.closePath();
+    ctx.fill();
+
+    // загнутые коньки (карнизы)
+    ctx.fillStyle = '#1a1418';
+    ctx.beginPath();
+    ctx.moveTo(hx - 26, hy + 6);
+    ctx.quadraticCurveTo(hx - 40, hy - 4, hx - 46, hy - 14);
+    ctx.lineTo(hx - 34, hy - 6);
+    ctx.quadraticCurveTo(hx - 18, hy + 6, hx + 10, hy + 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(hx + houseW + 26, hy + 6);
+    ctx.quadraticCurveTo(hx + houseW + 40, hy - 4, hx + houseW + 46, hy - 14);
+    ctx.lineTo(hx + houseW + 34, hy - 6);
+    ctx.quadraticCurveTo(hx + houseW + 18, hy + 6, hx + houseW - 10, hy + 16);
+    ctx.closePath();
+    ctx.fill();
+
+    // блик на черепице
+    ctx.strokeStyle = 'rgba(255,170,90,0.18)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(hx + houseW * 0.2, hy - 20);
+    ctx.quadraticCurveTo(hx + houseW * 0.5, hy - 46, hx + houseW * 0.8, hy - 20);
+    ctx.stroke();
+
+    // ——— красные фонари у входа ———
+    for (let l = 0; l < 2; l++) {
+      const lx = dx + (l === 0 ? -22 : 44);
+      const ly = baseY - 52;
+      // нить
+      ctx.strokeStyle = '#2a1a10';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(lx, hy + 30); ctx.lineTo(lx, ly); ctx.stroke();
+      // фонарь
+      ctx.save();
+      ctx.shadowColor = '#ff5a2a'; ctx.shadowBlur = 16;
+      ctx.fillStyle = '#d0301e';
+      ctx.beginPath();
+      ctx.ellipse(lx, ly + 10, 8, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#2a1a10';
+      ctx.fillRect(lx - 4, ly, 8, 3);
+      ctx.fillRect(lx - 4, ly + 20, 8, 3);
+      ctx.fillStyle = '#ffd88a';
+      ctx.fillRect(lx - 2, ly + 8, 4, 4);
+    }
+  }
+}
+
+/* ---------- Локация 3: Поле ---------- */
+function drawFieldSky(ctx){
+  const W = 960, H = 540;
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, '#2a2350');
+  g.addColorStop(0.5, '#a85a48');
+  g.addColorStop(1, '#ffc070');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  const sx = W*0.5, sy = 290;
+  const sg = ctx.createRadialGradient(sx, sy, 20, sx, sy, 380);
+  sg.addColorStop(0, 'rgba(255,242,190,0.95)');
+  sg.addColorStop(0.25, 'rgba(255,185,100,0.65)');
+  sg.addColorStop(0.6, 'rgba(255,125,65,0.22)');
+  sg.addColorStop(1, 'rgba(255,95,50,0)');
+  ctx.fillStyle = sg; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = '#fff2c4';
+  ctx.beginPath(); ctx.arc(sx, sy, 42, 0, Math.PI*2); ctx.fill();
+}
+
+function drawFieldHomes(ctx){
+  const W = 960, H = 540;
+
+  // Периодический холм: значение и производная на x=0 и x=W совпадают,
+  // поэтому тайл бесшовный по горизонтали.
+  const hillY = (x) => {
+    const t = x / W * Math.PI * 2;
+    return 380 - Math.sin(t*2)*40 - Math.sin(t*3 + 1)*24 - Math.sin(t*5 + 2)*10;
+  };
+
+  // 1) дальний холм
+  ctx.fillStyle = '#41603c';
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  for(let x = 0; x <= W; x += 8) ctx.lineTo(x, hillY(x));
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fill();
+
+  // 2) фермы — ставим в точках локального экстремума (производная ≈ 0),
+  //    чтобы ферма опиралась на вершину/подошву, а не на склон.
+  const farmXs = [];
+  for(let x = 20; x < W - 220; x += 8){
+    const d = hillY(x + 4) - hillY(x - 4);
+    if(Math.abs(d) < 2 && farmXs.every(fx => Math.abs(fx - x) > 220)){
+      farmXs.push(x);
+    }
+  }
+  farmXs.slice(0, 4).forEach((fx, i) => {
+    drawFarm(ctx, fx, hillY(fx) + 4, 0.85, i);
+  });
+
+  // 3) средний холм (тоже периодический)
+  ctx.fillStyle = '#33562f';
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  for(let x = 0; x <= W; x += 8){
+    const t = x / W * Math.PI * 2;
+    const y = 452 - Math.sin(t*2 + 3)*36 - Math.sin(t*4)*16;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawFarmOnHill(ctx, x, gy, s, seed, hillY){
+  // подсыпка: закрашиваем склон под фермой цветом холма,
+  // чтобы низ амбара не «парил» на склоне
+  ctx.save();
+  ctx.fillStyle = '#41603c';
+  ctx.beginPath();
+  ctx.moveTo(x - 10, gy + 8);
+  ctx.lineTo(x + 210*s, gy + 8);
+  ctx.lineTo(x + 210*s, hillY(x + 210*s));
+  ctx.lineTo(x - 10, hillY(x - 10));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  drawFarm(ctx, x, gy, s, seed);
+}
+
+
+function drawFarm(ctx, x, gy, s, seed){
+  ctx.save();
+  ctx.translate(x, gy);
+  ctx.scale(s, s);
+  // амбар
+  ctx.fillStyle = '#7a3a2a';
+  ctx.fillRect(0, -46, 88, 46);
+  ctx.fillStyle = '#4a251e';
+  ctx.beginPath();
+  ctx.moveTo(-9, -46); ctx.lineTo(44, -84); ctx.lineTo(97, -46);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#391c16';
+  ctx.fillRect(30, -30, 26, 30);
+  ctx.save();
+  ctx.shadowColor = '#ffb050'; ctx.shadowBlur = 10;
+  ctx.fillStyle = 'rgba(255,192,96,0.95)';
+  ctx.fillRect(9, -37, 14, 14);
+  ctx.restore();
+  // силос
+  ctx.fillStyle = '#8a7a5c';
+  ctx.fillRect(110, -64, 26, 64);
+  ctx.beginPath(); ctx.arc(123, -64, 13, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.fillRect(110, -44, 26, 3);
+  ctx.fillRect(110, -26, 26, 3);
+  // ветряк
+  if(seed % 2 === 0){
+    ctx.fillStyle = '#6a5a48';
+    ctx.beginPath();
+    ctx.moveTo(168, 0); ctx.lineTo(180, -84); ctx.lineTo(192, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.save();
+    ctx.translate(180, -84);
+    ctx.rotate(seed*1.7);
+    ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 3;
+    for(let a = 0; a < 4; a++){
+      ctx.rotate(Math.PI/2);
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-36); ctx.stroke();
+      ctx.fillStyle = 'rgba(238,228,198,0.85)';
+      ctx.fillRect(-4, -36, 8, 20);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawFieldGrass(ctx){
+  const W = 960, H = 540;
+  ctx.clearRect(0,0,W,H);
+  // земля
+  const g = ctx.createLinearGradient(0, 440, 0, H);
+  g.addColorStop(0, 'rgba(46,82,48,0.9)');
+  g.addColorStop(1, 'rgba(39,71,36,1)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 440, W, 100);
+
+  // забор
+  const period = 64;
+  for(let x = 0; x < W + period; x += period){
+    ctx.fillStyle = '#4a3526';
+    ctx.fillRect(x, 464, 7, 30);
+    ctx.fillStyle = '#5a4230';
+    ctx.fillRect(x, 470, period, 4);
+    ctx.fillRect(x, 481, period, 4);
+  }
+
+  // трава
+  ctx.strokeStyle = 'rgba(90,140,80,0.6)'; ctx.lineWidth = 2;
+  for(let i = 0; i < 80; i++){
+    const x = (i*97.7) % W;
+    const y = 500 + (i*37 % 30);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 3, y - 8, x + 1, y - 14);
+    ctx.stroke();
+  }
+}
+
+/* ============================================================
+   РЕЕСТР СПРАЙТОВ И ИХ ПОКАЗ
+   ============================================================ */
+const SPRITES = [
+  // персонажи 2×
+   { key:'player_idle',   w:120, h:184, draw: ctx => drawPlayer(ctx, 'idle'),   group:'chars' },
+  { key:'player_run1',   w:120, h:184, draw: ctx => drawPlayer(ctx, 'run1'),   group:'chars' },
+  { key:'player_run2',   w:120, h:184, draw: ctx => drawPlayer(ctx, 'run2'),   group:'chars' },
+  { key:'player_jump',   w:120, h:184, draw: ctx => drawPlayer(ctx, 'jump'),   group:'chars' },
+  { key:'player_crouch', w:120, h:184, draw: ctx => drawPlayer(ctx, 'crouch'), group:'chars' },
+  { key:'guard',         w:136, h:144, draw: ctx => drawGuard(ctx),            group:'chars' },
+  { key:'archer',        w:128, h:144, draw: ctx => drawArcher(ctx),           group:'chars' },
+  { key:'swordsman',     w:240, h:280, draw: ctx => drawSwordsman(ctx),        group:'chars' },
+
+  // фоны 960×540
+  { key:'castle_sky',    w:960, h:540, draw: ctx => drawCastleSky(ctx),        group:'bg' },
+  { key:'castle_wall',   w:960, h:540, draw: ctx => drawCastleWall(ctx),       group:'bg' },
+  { key:'castle_floor',  w:960, h:540, draw: ctx => drawCastleFloor(ctx),      group:'bg' },
+
+  { key:'town_sky',      w:960, h:540, draw: ctx => drawTownSky(ctx),          group:'bg' },
+  { key:'town_road',     w:960, h:540, draw: ctx => drawTownRoad(ctx),         group:'bg' },
+  { key:'town_houses',   w:960, h:540, draw: ctx => drawTownHouses(ctx),       group:'bg' },
+
+  { key:'sky1',          w:960, h:540, draw: ctx => drawFieldSky(ctx),         group:'bg' },
+  { key:'homes',         w:960, h:540, draw: ctx => drawFieldHomes(ctx),       group:'bg' },
+  { key:'grass',         w:960, h:540, draw: ctx => drawFieldGrass(ctx),       group:'bg' }
+];
+
+const gridChars = document.getElementById('gridChars');
+const gridBg    = document.getElementById('gridBg');
+
+SPRITES.forEach(s => {
+  const isBg = s.group === 'bg';
+  const card = document.createElement('div');
+  card.className = 'card';
+
+  const showW = isBg ? 300 : (s.w * 3);
+  const canvas = makeCanvas(s.w, s.h, showW);
+  const cctx = canvas.getContext('2d');
+  cctx.imageSmoothingEnabled = false;
+  s.draw(cctx);
+
+  const label = document.createElement('span');
+  label.textContent = `${s.key}.png  (${s.w}×${s.h})`;
+
+  const btn = document.createElement('button');
+  btn.textContent = 'Скачать PNG';
+  btn.onclick = () => downloadSprite(s, canvas);
+
+  card.appendChild(canvas);
+  card.appendChild(label);
+  card.appendChild(btn);
+  (isBg ? gridBg : gridChars).appendChild(card);
+});
+
+function downloadSprite(s, canvas){
+  const a = document.createElement('a');
+  a.download = s.key + '.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+}
+
+function downloadAll(){
+  SPRITES.forEach((s, i) => {
+    setTimeout(() => {
+      const canvas = makeCanvas(s.w, s.h);
+      const cctx = canvas.getContext('2d');
+      cctx.imageSmoothingEnabled = false;
+      s.draw(cctx);
+      downloadSprite(s, canvas);
+    }, i * 120);
+  });
+}
+</script>
+</body>
+</html>

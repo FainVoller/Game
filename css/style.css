@@ -1,0 +1,24 @@
+
+  html,body{margin:0;height:100%;background:#0b0a1a;overflow:hidden;
+    font-family:'Segoe UI',Arial,sans-serif;color:#e8e6ff;
+    display:flex;align-items:center;justify-content:center;}
+  #wrap{position:relative;}
+  canvas{display:block;border:2px solid #4a3f8f;border-radius:8px;
+    box-shadow:0 0 40px #3a2f7a;background:#0b0a1a;image-rendering:pixelated;}
+  #ui{position:absolute;inset:0;pointer-events:none;}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;background:rgba(8,6,24,.86);
+    pointer-events:auto;text-align:center;padding:20px;}
+  .overlay h1{font-size:52px;margin:0 0 6px;letter-spacing:6px;
+    color:#ffb84d;text-shadow:0 0 18px #ff7a1a,0 0 40px #ff3d00;}
+  .overlay h2{font-size:34px;margin:0 0 10px;color:#8fd4ff;
+    text-shadow:0 0 16px #2a9dff;}
+  .overlay p{margin:4px 0;font-size:15px;color:#c8c4ee;max-width:560px;}
+  .overlay .keys{margin-top:12px;font-size:14px;line-height:1.7;color:#a9a3d8;}
+  .overlay .keys b{color:#ffd88f;}
+  button{margin-top:18px;padding:12px 34px;font-size:18px;cursor:pointer;
+    background:linear-gradient(#7a4dff,#4a2fd0);color:#fff;border:none;
+    border-radius:6px;letter-spacing:1px;box-shadow:0 0 20px #6a3dff;
+    transition:.15s;}
+  button:hover{transform:scale(1.06);box-shadow:0 0 30px #9a6dff;}
+  .hidden{display:none!important;}
